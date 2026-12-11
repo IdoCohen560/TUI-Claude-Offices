@@ -19,10 +19,10 @@ tui:
 	cd tui && uv run python office.py
 
 simulate:
-	uv run python scripts/simulate_events.py
+	uv run --with requests python scripts/simulate_events.py
 
 test-agent:
-	uv run python scripts/test_single_agent.py
+	uv run --with requests python scripts/test_single_agent.py
 
 lint:
 	make -C backend lint

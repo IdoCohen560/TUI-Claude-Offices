@@ -2,7 +2,7 @@
 
 # TUI Claude Office
 
-**Watch your Claude Code agents work as ASCII pixel-art characters in a live terminal office** — subagents ride the elevator in, report to the boss, walk to a desk, and type away, all driven in real time by Claude Code hooks.
+**Watch your Claude Code agents work as ASCII pixel-art characters in a live terminal office** — every subagent gets a desk and a character whose status tracks it from arrival to done, all driven in real time by Claude Code hooks.
 
 ![Python](https://img.shields.io/badge/python-3.12+-3776ab?style=flat-square&logo=python&logoColor=white)
 ![Textual](https://img.shields.io/badge/TUI-Textual_%2B_Rich-5a4fcf?style=flat-square)
@@ -13,7 +13,9 @@
 
 <br>
 
-<img src="screenshot.png" alt="TUI Office" width="760" />
+<img src="docs/media/office-demo.gif" alt="Four subagents spawn, take desks, and work while the context bar and event log update" width="820" />
+
+<sub>Real recording at 2x speed, driven by the built-in <code>complex</code> simulator scenario.</sub>
 
 </div>
 
@@ -21,13 +23,13 @@
 
 TUI Claude Office is a terminal visualizer for [Claude Code](https://claude.ai/code) sessions. A FastAPI backend ingests events from Claude Code hooks over a REST + WebSocket API, runs them through a state machine, and streams agent and boss states to a [Textual](https://textual.textualize.io/) + [Rich](https://rich.readthedocs.io/) terminal UI that renders an animated pixel-art office. It's built for anyone running multi-agent Claude Code workflows who wants an at-a-glance, ambient view of what their agents are actually doing.
 
-The office reacts to real work: agents spawn at the elevator, report to the boss, walk to assigned desks, and switch between working/thinking/waiting states as tools fire — while a context-utilization bar, tool-use counter, and event-log sidebar track the session. No real session? A built-in simulator drives the whole thing with scripted scenarios.
+The office reacts to real work: each subagent takes a desk and its status label moves through arriving, reporting, walking, working, thinking, and done as tools fire — while a context-utilization bar, tool-use counter, and event-log sidebar track the session. No real session? A built-in simulator drives the whole thing with scripted scenarios.
 
 ## Features
 
 - ASCII pixel-art office with a boss and up to 8 concurrent agent characters
 - Real-time agent visualization over WebSocket, with auto-reconnect (exponential backoff)
-- Agents spawn at the elevator, walk to desks, and work on tasks; the boss reflects the main session state
+- Agents take a desk and show their current task and lifecycle state; the boss reflects the main session state
 - Context-utilization bar with color coding (green/yellow/red) and a tool-use counter with spinner
 - Event-log sidebar with color-coded entries
 - Session targeting via `--session` flag or `CLAUDE_SESSION_ID`, or auto-detect of the active session
@@ -39,7 +41,7 @@ The office reacts to real work: agents spawn at the elevator, report to the boss
 | Spec | Value |
 |------|-------|
 | Max concurrent agents | 8 |
-| Default desk count | 8 (grows in rows of 4) |
+| Desk grid | Starts at 4, grows in rows of 4 up to 8 |
 | Agent color palette | 8 unique colors |
 | Max context tokens tracked | 200,000 |
 | Event log capacity | 300 lines |
@@ -73,6 +75,11 @@ make backend
 make tui
 ```
 
+**Terminal 3 — no Claude session yet? Feed it simulated agents:**
+```bash
+make simulate
+```
+
 Or connect to a specific session:
 ```bash
 cd tui && uv run python office.py --session <SESSION_ID>
@@ -96,7 +103,7 @@ Test the office without a real Claude session:
 
 ```bash
 make simulate      # basic agent lifecycle — spawn, work, complete (~60s)
-make test-agent    # single-agent pathfinding — full elevator→desk→departure cycle
+make test-agent    # single-agent lifecycle — arrive, work, depart
 ```
 
 Three built-in scenarios:
@@ -109,9 +116,9 @@ Three built-in scenarios:
 
 Run a specific one:
 ```bash
-uv run python scripts/simulate_events.py basic
-uv run python scripts/simulate_events.py complex
-uv run python scripts/simulate_events.py edge_cases
+uv run --with requests python scripts/simulate_events.py basic
+uv run --with requests python scripts/simulate_events.py complex
+uv run --with requests python scripts/simulate_events.py edge_cases
 ```
 
 ## Agent & Boss States
@@ -136,12 +143,12 @@ The boss character reflects Claude's main-session activity across 9 states — `
 
 ## Tracked Events
 
-The office responds to 19 event types from Claude Code hooks, including:
+The office responds to 20 event types from Claude Code hooks, including:
 
 | Event | What it triggers |
 |-------|-----------------|
 | `session_start` / `session_end` | Office opens/closes |
-| `subagent_start` / `subagent_stop` | Agent spawns at / departs via elevator |
+| `subagent_start` / `subagent_stop` | Agent takes a desk / departs |
 | `subagent_info` | Links native agent ID |
 | `pre_tool_use` / `post_tool_use` | Agent works at desk, tool counter increments |
 | `user_prompt_submit` | Boss phone rings |
