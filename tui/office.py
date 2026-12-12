@@ -15,6 +15,7 @@ from rich.text import Text
 from textual import work
 from textual.app import App, ComposeResult
 from textual.binding import Binding
+from textual.content import Content
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.reactive import reactive
 from textual.timer import Timer
@@ -331,7 +332,7 @@ class OfficeApp(App):
                 # Off the event loop so a hung backend cannot freeze the UI.
                 sessions = await asyncio.to_thread(_fetch_sessions)
             except Exception as e:
-                status.update(f"[bold red]Cannot reach backend ({escape(str(e))}). Run 'make backend'. Retrying...[/]")
+                status.update(Content.from_markup("[bold red]Cannot reach backend ($err). Run 'make backend'. Retrying...[/]", err=str(e)))
                 await asyncio.sleep(2)
                 continue
             if sessions or explicit_id:
@@ -353,12 +354,11 @@ class OfficeApp(App):
 
         self.session_id = best["id"]
         name = best.get("label") or best.get("projectName") or self.session_id[:8]
-
-        info.update(
-            f"[bold]Session:[/] {name}\n"
-            f"[bold]ID:[/] [dim]{self.session_id[:20]}...[/]\n"
-            f"[bold]Events:[/] {best.get('eventCount', 0)}"
-        )
+        # Names and IDs come from the backend or CLI: pass them as variables, never as markup.
+        info.update(Content.from_markup(
+            "[bold]Session:[/] $name\n[bold]ID:[/] [dim]$sid...[/]\n[bold]Events:[/] $events",
+            name=name, sid=self.session_id[:20], events=str(best.get("eventCount", 0)),
+        ))
         log.write(Text(f"Connecting to: {name}", style="bold cyan"))
 
         ws_url = WS_URL.format(session_id=self.session_id)
@@ -368,7 +368,7 @@ class OfficeApp(App):
                 async with websockets.connect(ws_url) as ws:
                     self.connected = True
                     retry = 0
-                    status.update(f"[bold green]LIVE[/] -- {name} ({self.session_id[:8]}...)")
+                    status.update(Content.from_markup("[bold green]LIVE[/] -- $name ($sid...)", name=name, sid=self.session_id[:8]))
                     log.write(Text("Connected!", style="bold green"))
 
                     async for raw in ws:
@@ -376,6 +376,11 @@ class OfficeApp(App):
                             self._handle_message(json.loads(raw))
                         except json.JSONDecodeError:
                             pass
+            except websockets.exceptions.InvalidStatus as e:
+                # The backend refused this session ID (e.g. malformed); retrying cannot help.
+                self.connected = False
+                status.update(Content.from_markup("[bold red]Backend rejected session $sid (HTTP $code).[/]", sid=self.session_id[:20], code=str(e.response.status_code)))
+                return
             except (websockets.ConnectionClosed, ConnectionRefusedError, OSError):
                 self.connected = False
                 retry += 1
