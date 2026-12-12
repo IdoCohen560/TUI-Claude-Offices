@@ -332,7 +332,7 @@ class OfficeApp(App):
                 # Off the event loop so a hung backend cannot freeze the UI.
                 sessions = await asyncio.to_thread(_fetch_sessions)
             except Exception as e:
-                status.update(Content.from_markup("[bold red]Cannot reach backend ($err). Run 'make backend'. Retrying...[/]", err=str(e)))
+                status.update(Content.from_markup("[bold red]Backend offline ($err): run 'make backend'. Retrying...[/]", err=str(getattr(e, 'reason', e))))
                 await asyncio.sleep(2)
                 continue
             if sessions or explicit_id:
