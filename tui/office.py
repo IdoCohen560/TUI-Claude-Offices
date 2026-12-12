@@ -236,8 +236,10 @@ class OfficeApp(App):
 
     CSS = """
     Screen {
-        layout: horizontal;
         background: $surface;
+    }
+    Horizontal {
+        height: 1fr;
     }
     #office-scroll {
         width: 2fr;
@@ -266,8 +268,8 @@ class OfficeApp(App):
         border-top: solid $secondary;
     }
     #status-bar {
-        dock: bottom;
         height: 1;
+        width: 100%;
         text-align: center;
         background: $boost;
     }
@@ -314,19 +316,23 @@ class OfficeApp(App):
         log = self.query_one("#event-log", RichLog)
         info = self.query_one("#info-panel", Static)
 
-        try:
-            with urllib.request.urlopen(f"{API_URL}/sessions", timeout=5) as resp:
-                sessions = json.loads(resp.read())
-        except Exception as e:
-            status.update(f"[bold red]Cannot reach backend: {e}[/]")
-            return
-
-        if not sessions:
-            status.update("[yellow]No sessions. Start Claude Code first.[/]")
-            return
-
         # Priority: --session CLI arg > CLAUDE_SESSION_ID env var > auto-detect
         explicit_id = self._cli_session or os.environ.get("CLAUDE_SESSION_ID")
+
+        # Keep polling so the office attaches as soon as the backend is up and
+        # a session exists, without the user having to press "r".
+        while True:
+            try:
+                with urllib.request.urlopen(f"{API_URL}/sessions", timeout=5) as resp:
+                    sessions = json.loads(resp.read())
+            except Exception as e:
+                status.update(f"[bold red]Cannot reach backend ({e}). Run 'make backend'. Retrying...[/]")
+                await asyncio.sleep(2)
+                continue
+            if sessions or explicit_id:
+                break
+            status.update("[yellow]Waiting for a session: start Claude Code with hooks installed, or run 'make simulate'.[/]")
+            await asyncio.sleep(2)
 
         if explicit_id:
             # Find the explicit session, or use it directly
