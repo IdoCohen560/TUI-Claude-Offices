@@ -117,6 +117,13 @@ def elevator_sprite(is_open: bool) -> list[str]:
     ]
 
 
+def _fetch_sessions() -> list:
+    import urllib.request
+
+    with urllib.request.urlopen(f"{API_URL}/sessions", timeout=5) as resp:
+        return json.loads(resp.read())
+
+
 class OfficeView(Static):
     """Renders the office with fixed-width character art."""
 
@@ -238,7 +245,7 @@ class OfficeApp(App):
     Screen {
         background: $surface;
     }
-    Horizontal {
+    #main {
         height: 1fr;
     }
     #office-scroll {
@@ -292,7 +299,7 @@ class OfficeApp(App):
 
     def compose(self) -> ComposeResult:
         yield Header()
-        with Horizontal():
+        with Horizontal(id="main"):
             with VerticalScroll(id="office-scroll"):
                 yield OfficeView(id="office-view")
             with Vertical(id="sidebar"):
@@ -310,8 +317,6 @@ class OfficeApp(App):
 
     @work(exclusive=True)
     async def fetch_session_and_connect(self) -> None:
-        import urllib.request
-
         status = self.query_one("#status-bar", Label)
         log = self.query_one("#event-log", RichLog)
         info = self.query_one("#info-panel", Static)
@@ -323,10 +328,10 @@ class OfficeApp(App):
         # a session exists, without the user having to press "r".
         while True:
             try:
-                with urllib.request.urlopen(f"{API_URL}/sessions", timeout=5) as resp:
-                    sessions = json.loads(resp.read())
+                # Off the event loop so a hung backend cannot freeze the UI.
+                sessions = await asyncio.to_thread(_fetch_sessions)
             except Exception as e:
-                status.update(f"[bold red]Cannot reach backend ({e}). Run 'make backend'. Retrying...[/]")
+                status.update(f"[bold red]Cannot reach backend ({escape(str(e))}). Run 'make backend'. Retrying...[/]")
                 await asyncio.sleep(2)
                 continue
             if sessions or explicit_id:

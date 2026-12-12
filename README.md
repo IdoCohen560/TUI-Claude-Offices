@@ -4,7 +4,7 @@
 
 **Watch your Claude Code agents work as ASCII pixel-art characters in a live terminal office** — every subagent gets a desk and a character whose status tracks it from arrival to done, all driven in real time by Claude Code hooks.
 
-![Python](https://img.shields.io/badge/python-3.12+-3776ab?style=flat-square&logo=python&logoColor=white)
+![Python](https://img.shields.io/badge/python-3.13+-3776ab?style=flat-square&logo=python&logoColor=white)
 ![Textual](https://img.shields.io/badge/TUI-Textual_%2B_Rich-5a4fcf?style=flat-square)
 ![FastAPI](https://img.shields.io/badge/backend-FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)
 ![WebSocket](https://img.shields.io/badge/realtime-WebSocket-ff6f00?style=flat-square)
@@ -28,7 +28,7 @@ The office reacts to real work: each subagent takes a desk and its status label 
 ## Features
 
 - ASCII pixel-art office with a boss and up to 8 concurrent agent characters
-- Real-time agent visualization over WebSocket, with auto-reconnect (exponential backoff)
+- Real-time agent visualization over WebSocket, with auto-reconnect (backoff of 2s, 4s, ... up to 10s)
 - Agents take a desk and show their current task and lifecycle state; the boss reflects the main session state
 - Context-utilization bar with color coding (green/yellow/red) and a tool-use counter with spinner
 - Event-log sidebar with color-coded entries
@@ -45,7 +45,7 @@ The office reacts to real work: each subagent takes a desk and its status label 
 | Agent color palette | 8 unique colors |
 | Max context tokens tracked | 200,000 |
 | Event log capacity | 300 lines |
-| WebSocket reconnect | Auto-retry with exponential backoff (2s–10s) |
+| WebSocket reconnect | Auto-retry, waits growing 2s → 10s |
 | Backend | FastAPI + SQLite |
 | TUI framework | Textual + Rich |
 | Render refresh rate | 250ms (4 FPS) |
@@ -54,7 +54,7 @@ The office reacts to real work: each subagent takes a desk and its status label 
 
 ### Prerequisites
 
-- Python 3.12+
+- Python 3.13+ (uv downloads it if missing; the hooks installer pins 3.14)
 - [uv](https://docs.astral.sh/uv/) package manager
 
 ### Install
@@ -102,7 +102,7 @@ Manage them with `make hooks-status`, `hooks-logs`, `hooks-logs-follow`, `hooks-
 Test the office without a real Claude session:
 
 ```bash
-make simulate      # basic agent lifecycle — spawn, work, complete (~60s)
+make simulate      # complex multi-agent scenario (~5-10 min); pass a name below for the others
 make test-agent    # single-agent lifecycle — arrive, work, depart
 ```
 
@@ -151,9 +151,9 @@ The office responds to 20 event types from Claude Code hooks, including:
 | `subagent_start` / `subagent_stop` | Agent takes a desk / departs |
 | `subagent_info` | Links native agent ID |
 | `pre_tool_use` / `post_tool_use` | Agent works at desk, tool counter increments |
-| `user_prompt_submit` | Boss phone rings |
+| `user_prompt_submit` | Boss receives the prompt |
 | `permission_request` | Agent enters pending state |
-| `context_compaction` | Context bar resets |
+| `context_compaction` | Tool counter since compaction resets |
 | `notification` | Event-log entry |
 | `agent_update` | Agent state/bubble update |
 | `background_task_notification` | Background task status |
@@ -188,7 +188,7 @@ The backend exposes a REST + WebSocket API at `http://localhost:8000`:
 ```
 backend/          # FastAPI backend — WebSocket server, REST API, SQLite state
   app/
-    api/          # Route handlers (events, sessions, preferences)
+    api/routes/   # Route handlers (events, sessions, preferences)
     core/         # State machine, event processing, handlers
     db/           # SQLite database models
     models/       # Pydantic models (agents, events, sessions)
